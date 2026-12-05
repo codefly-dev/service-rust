@@ -11,8 +11,8 @@ import (
 	"github.com/codefly-dev/core/agents/services/audit"
 	"github.com/codefly-dev/core/agents/services/sbom"
 	"github.com/codefly-dev/core/companions/proto"
-	agentv0 "github.com/codefly-dev/core/generated/go/codefly/services/agent/v0"
-	builderv0 "github.com/codefly-dev/core/generated/go/codefly/services/builder/v0"
+	agentv1 "github.com/codefly-dev/core/generated/go/codefly/services/agent/v1"
+	builderv1 "github.com/codefly-dev/core/generated/go/codefly/services/builder/v1"
 	"github.com/codefly-dev/core/languages"
 	"github.com/codefly-dev/core/resources"
 	runners "github.com/codefly-dev/core/runners/base"
@@ -28,14 +28,14 @@ type Builder struct {
 	*Service
 
 	// Answers from interactive Communicate stream
-	answers map[string]*agentv0.Answer
+	answers map[string]*agentv1.Answer
 }
 
 func NewBuilder(service *Service) *Builder {
 	return &Builder{Service: service}
 }
 
-func (s *Builder) Load(ctx context.Context, req *builderv0.LoadRequest) (*builderv0.LoadResponse, error) {
+func (s *Builder) Load(ctx context.Context, req *builderv1.LoadRequest) (*builderv1.LoadResponse, error) {
 	defer s.Wool.Catch()
 	ctx = s.Wool.Inject(ctx)
 
@@ -73,7 +73,7 @@ func (s *Builder) Load(ctx context.Context, req *builderv0.LoadRequest) (*builde
 	return s.Builder.LoadResponse()
 }
 
-func (s *Builder) Init(ctx context.Context, req *builderv0.InitRequest) (*builderv0.InitResponse, error) {
+func (s *Builder) Init(ctx context.Context, req *builderv1.InitRequest) (*builderv1.InitResponse, error) {
 	defer s.Wool.Catch()
 
 	s.Builder.LogInitRequest(req)
@@ -85,14 +85,14 @@ func (s *Builder) Init(ctx context.Context, req *builderv0.InitRequest) (*builde
 	return s.Builder.InitResponse()
 }
 
-func (s *Builder) Update(ctx context.Context, _ *builderv0.UpdateRequest) (*builderv0.UpdateResponse, error) {
+func (s *Builder) Update(ctx context.Context, _ *builderv1.UpdateRequest) (*builderv1.UpdateResponse, error) {
 	defer s.Wool.Catch()
 	ctx = s.Wool.Inject(ctx)
 
-	return &builderv0.UpdateResponse{}, nil
+	return &builderv1.UpdateResponse{}, nil
 }
 
-func (s *Builder) Audit(ctx context.Context, req *builderv0.AuditRequest) (*builderv0.AuditResponse, error) {
+func (s *Builder) Audit(ctx context.Context, req *builderv1.AuditRequest) (*builderv1.AuditResponse, error) {
 	defer s.Wool.Catch()
 	result, err := audit.Rust(ctx, s.sourceLocation)
 	if err != nil {
@@ -101,7 +101,7 @@ func (s *Builder) Audit(ctx context.Context, req *builderv0.AuditRequest) (*buil
 	return s.Builder.AuditResponse(req, result.Findings, result.Outdated, result.Tool, result.Language)
 }
 
-func (s *Builder) SBOM(ctx context.Context, req *builderv0.SBOMRequest) (*builderv0.SBOMResponse, error) {
+func (s *Builder) SBOM(ctx context.Context, req *builderv1.SBOMRequest) (*builderv1.SBOMResponse, error) {
 	defer s.Wool.Catch()
 	result, err := sbom.Rust(ctx, s.sourceLocation, req.GetIncludeDevDependencies())
 	if err != nil {
@@ -111,7 +111,7 @@ func (s *Builder) SBOM(ctx context.Context, req *builderv0.SBOMRequest) (*builde
 }
 
 // Upgrade is a NOOP for rust until cargo update integration lands.
-func (s *Builder) Upgrade(ctx context.Context, _ *builderv0.UpgradeRequest) (*builderv0.UpgradeResponse, error) {
+func (s *Builder) Upgrade(ctx context.Context, _ *builderv1.UpgradeRequest) (*builderv1.UpgradeResponse, error) {
 	defer s.Wool.Catch()
 	return s.Builder.UpgradeResponse(nil, "")
 }
@@ -121,7 +121,7 @@ func (s *Builder) Upgrade(ctx context.Context, _ *builderv0.UpgradeRequest) (*bu
 // not own protos, so there is no local proto generation step (unlike the
 // go-grpc agent) — only dependency clients are emitted, under
 // code/src/external/<dep>.
-func (s *Builder) Sync(ctx context.Context, _ *builderv0.SyncRequest) (*builderv0.SyncResponse, error) {
+func (s *Builder) Sync(ctx context.Context, _ *builderv1.SyncRequest) (*builderv1.SyncResponse, error) {
 	defer s.Wool.Catch()
 	ctx = s.Wool.Inject(ctx)
 
@@ -190,10 +190,11 @@ func (s *Builder) GenerateOpenAPI(ctx context.Context) error {
 
 // DockerTemplating holds data passed to Dockerfile.tmpl.
 type DockerTemplating struct {
-	Envs []resources.EnvironmentVariable
+	HTTPPort uint16
+	Envs     []resources.EnvironmentVariable
 }
 
-func (s *Builder) Build(ctx context.Context, req *builderv0.BuildRequest) (*builderv0.BuildResponse, error) {
+func (s *Builder) Build(ctx context.Context, req *builderv1.BuildRequest) (*builderv1.BuildResponse, error) {
 	defer s.Wool.Catch()
 	ctx = s.Wool.Inject(ctx)
 
@@ -213,7 +214,7 @@ func (s *Builder) Build(ctx context.Context, req *builderv0.BuildRequest) (*buil
 		return s.Builder.BuildError(fmt.Errorf("invalid docker image name: %s", image.Name))
 	}
 
-	docker := DockerTemplating{}
+	docker := DockerTemplating{HTTPPort: standards.Port(standards.HTTP)}
 
 	emitted, err := services.PrepareRecipeDestination(builderFS, req.GetOutputDirectory())
 	if err != nil {
@@ -228,17 +229,18 @@ func (s *Builder) Build(ctx context.Context, req *builderv0.BuildRequest) (*buil
 	return s.Builder.SingleImageBuildResponse(req, image.FullName(), emitted)
 }
 
-func (s *Builder) BuildCapabilities(context.Context, *builderv0.BuildCapabilitiesRequest) (*builderv0.BuildCapabilitiesResponse, error) {
-	return &builderv0.BuildCapabilitiesResponse{BuildxSelection: true}, nil
+func (s *Builder) BuildCapabilities(context.Context, *builderv1.BuildCapabilitiesRequest) (*builderv1.BuildCapabilitiesResponse, error) {
+	return &builderv1.BuildCapabilitiesResponse{BuildxSelection: true}, nil
 }
 
-func (s *Builder) Deploy(ctx context.Context, req *builderv0.DeploymentRequest) (*builderv0.DeploymentResponse, error) {
+func (s *Builder) Deploy(ctx context.Context, req *builderv1.DeploymentRequest) (*builderv1.DeploymentResponse, error) {
 	defer s.Wool.Catch()
 	ctx = s.Wool.Inject(ctx)
 
 	return s.Builder.DeployKustomize(ctx, req, services.KustomizeDeployment{
 		EnvironmentVariables: s.EnvironmentVariables,
 		Templates:            deploymentFS,
+		Parameters:           DockerTemplating{HTTPPort: standards.Port(standards.HTTP)},
 		Inputs:               services.ApplicationDeploymentInputs(),
 	})
 }
@@ -264,11 +266,11 @@ func (s *Builder) CreateEndpoints(ctx context.Context) error {
 	return nil
 }
 
-func (s *Builder) Options() []*agentv0.Question {
-	return []*agentv0.Question{
-		communicate.NewConfirm(&agentv0.Message{Name: SettingHotReload, Message: "Code hot-reload (Recommended)?", Description: "codefly can restart your service when code changes are detected"}, true),
-		communicate.NewConfirm(&agentv0.Message{Name: SettingWithWorkspace, Message: "Use cargo workspace?", Description: "Organize Rust code as a cargo workspace"}, false),
-		communicate.NewConfirm(&agentv0.Message{Name: SettingOpenAPI, Message: "Generate REST endpoint from OpenAPI?", Description: "Run the binary's `openapi` subcommand on sync to emit openapi/api.swagger.json"}, false),
+func (s *Builder) Options() []*agentv1.Question {
+	return []*agentv1.Question{
+		communicate.NewConfirm(&agentv1.Message{Name: SettingHotReload, Message: "Code hot-reload (Recommended)?", Description: "codefly can restart your service when code changes are detected"}, true),
+		communicate.NewConfirm(&agentv1.Message{Name: SettingWithWorkspace, Message: "Use cargo workspace?", Description: "Organize Rust code as a cargo workspace"}, false),
+		communicate.NewConfirm(&agentv1.Message{Name: SettingOpenAPI, Message: "Generate REST endpoint from OpenAPI?", Description: "Run the binary's `openapi` subcommand on sync to emit openapi/api.swagger.json"}, false),
 	}
 }
 
@@ -277,7 +279,7 @@ type CreateConfiguration struct {
 	Envs []string
 }
 
-func (s *Builder) Create(ctx context.Context, _ *builderv0.CreateRequest) (*builderv0.CreateResponse, error) {
+func (s *Builder) Create(ctx context.Context, _ *builderv1.CreateRequest) (*builderv1.CreateResponse, error) {
 	defer s.Wool.Catch()
 	ctx = s.Wool.Inject(ctx)
 
@@ -331,7 +333,7 @@ func (s *Builder) Create(ctx context.Context, _ *builderv0.CreateRequest) (*buil
 	return s.Builder.CreateResponse(ctx, s.Settings)
 }
 
-func (s *Builder) Communicate(stream builderv0.Builder_CommunicateServer) error {
+func (s *Builder) Communicate(stream builderv1.Builder_CommunicateServer) error {
 	asker := communicate.NewQuestionAsker(stream)
 	answers, err := asker.RunSequence(s.Options())
 	if err != nil {

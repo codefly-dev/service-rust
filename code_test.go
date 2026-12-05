@@ -11,9 +11,9 @@ import (
 	"testing"
 
 	corecode "github.com/codefly-dev/core/code"
-	basev0 "github.com/codefly-dev/core/generated/go/codefly/base/v0"
-	codev0 "github.com/codefly-dev/core/generated/go/codefly/services/code/v0"
-	toolingv0 "github.com/codefly-dev/core/generated/go/codefly/services/tooling/v0"
+	basev1 "github.com/codefly-dev/core/generated/go/codefly/base/v1"
+	codev1 "github.com/codefly-dev/core/generated/go/codefly/services/code/v1"
+	toolingv1 "github.com/codefly-dev/core/generated/go/codefly/services/tooling/v1"
 )
 
 func TestRustToolingProjectsRustSemanticSource(t *testing.T) {
@@ -23,12 +23,12 @@ func TestRustToolingProjectsRustSemanticSource(t *testing.T) {
 	}
 	service := NewService()
 	service.sourceLocation = dir
-	response, err := corecode.NewSourceTooling(NewCode(service)).GetSemanticIndex(t.Context(), &toolingv0.GetSemanticIndexRequest{})
+	response, err := corecode.NewSourceTooling(NewCode(service)).GetSemanticIndex(t.Context(), &toolingv1.GetSemanticIndexRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	index := response.GetIndex()
-	if response.GetFailure() != nil || index.GetState() != basev0.SemanticIndexState_SEMANTIC_INDEX_STATE_COMPLETE || len(index.GetIssues()) != 0 {
+	if response.GetFailure() != nil || index.GetState() != basev1.SemanticIndexState_SEMANTIC_INDEX_STATE_COMPLETE || len(index.GetIssues()) != 0 {
 		t.Fatalf("semantic response = %+v", response)
 	}
 	if len(index.GetLanguages()) != 1 || index.GetLanguages()[0] != "rust" || len(index.GetFiles()) != 1 || index.GetFiles()[0].GetPath() != "lib.rs" {
@@ -61,11 +61,11 @@ func TestRustToolingProjectsCargoInformation(t *testing.T) {
 
 	service := NewService()
 	service.sourceLocation = dir
-	response, err := corecode.NewSourceTooling(NewCode(service)).GetProjectInfo(t.Context(), &toolingv0.GetProjectInfoRequest{})
+	response, err := corecode.NewSourceTooling(NewCode(service)).GetProjectInfo(t.Context(), &toolingv1.GetProjectInfoRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if failure := response.GetFailure(); failure.GetCode() != basev0.FailureCode_FAILURE_CODE_UNSPECIFIED {
+	if failure := response.GetFailure(); failure.GetCode() != basev1.FailureCode_FAILURE_CODE_UNSPECIFIED {
 		t.Fatalf("project info failure = %+v", failure)
 	}
 	if response.GetLanguage() != "rust" || response.GetLanguageVersion() != "2024" || response.GetModule() != "agent-project-info" {
@@ -83,12 +83,12 @@ func TestRustToolingCarriesCurrentSemanticSymbolContract(t *testing.T) {
 	}
 	service := NewService()
 	service.sourceLocation = dir
-	response, err := corecode.NewSourceTooling(NewCode(service)).GetSemanticIndex(t.Context(), &toolingv0.GetSemanticIndexRequest{})
+	response, err := corecode.NewSourceTooling(NewCode(service)).GetSemanticIndex(t.Context(), &toolingv1.GetSemanticIndexRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	index := response.GetIndex()
-	if response.GetFailure() != nil || index.GetState() != basev0.SemanticIndexState_SEMANTIC_INDEX_STATE_COMPLETE {
+	if response.GetFailure() != nil || index.GetState() != basev1.SemanticIndexState_SEMANTIC_INDEX_STATE_COMPLETE {
 		t.Fatalf("semantic response = %+v", response)
 	}
 	for _, symbol := range index.GetSymbols() {
@@ -118,8 +118,8 @@ func TestRustFixDryRunUsesManifestEditionAndDoesNotWrite(t *testing.T) {
 	}
 	service := NewService()
 	service.sourceLocation = dir
-	response, err := NewCode(service).Execute(context.Background(), &codev0.CodeRequest{Operation: &codev0.CodeRequest_Fix{Fix: &codev0.FixRequest{
-		File: "main.rs", Mode: basev0.FixMode_FIX_MODE_SAFE, DryRun: true,
+	response, err := NewCode(service).Execute(context.Background(), &codev1.CodeRequest{Operation: &codev1.CodeRequest_Fix{Fix: &codev1.FixRequest{
+		File: "main.rs", Mode: basev1.FixMode_FIX_MODE_SAFE, DryRun: true,
 	}}})
 	if err != nil {
 		t.Fatal(err)

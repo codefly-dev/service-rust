@@ -3,8 +3,8 @@ package main
 import (
 	"context"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
-	"net"
+
+	agenttesting "github.com/codefly-dev/core/agents/testing"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/codefly-dev/core/agents/services"
-	basev0 "github.com/codefly-dev/core/generated/go/codefly/base/v0"
-	builderv0 "github.com/codefly-dev/core/generated/go/codefly/services/builder/v0"
+	basev1 "github.com/codefly-dev/core/generated/go/codefly/base/v1"
+	builderv1 "github.com/codefly-dev/core/generated/go/codefly/services/builder/v1"
 )
 
 func TestBuildEmitsRecipeWhenOutputDirectorySet(t *testing.T) {
@@ -42,7 +42,7 @@ func TestBuildEmitsRecipeWhenOutputDirectorySet(t *testing.T) {
 	}
 
 	svc := NewService()
-	identity := &basev0.ServiceIdentity{
+	identity := &basev1.ServiceIdentity{
 		Workspace:     "test",
 		WorkspacePath: location,
 		Module:        "test-module",
@@ -53,41 +53,27 @@ func TestBuildEmitsRecipeWhenOutputDirectorySet(t *testing.T) {
 		t.Fatalf("headless load: %v", err)
 	}
 
-	request := &builderv0.BuildRequest{
+	request := &builderv1.BuildRequest{
 		OutputDirectory: outputDirectory,
-		BuildContext: &builderv0.BuildContext{Kind: &builderv0.BuildContext_DockerBuildContext{
-			DockerBuildContext: &builderv0.DockerBuildContext{DockerRepository: "registry.example.com"},
+		BuildContext: &builderv1.BuildContext{Kind: &builderv1.BuildContext_DockerBuildContext{
+			DockerBuildContext: &builderv1.DockerBuildContext{DockerRepository: "registry.example.com"},
 		}},
 	}
 
-	server := grpc.NewServer()
-	builderv0.RegisterBuilderServer(server, NewBuilder(svc))
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	go func() { _ = server.Serve(listener) }()
-	t.Cleanup(server.Stop)
-	connection, err := grpc.NewClient(listener.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := connection.Close(); err != nil {
-			t.Error(err)
-		}
+	connection := agenttesting.GRPCConnection(t, func(server grpc.ServiceRegistrar) {
+		builderv1.RegisterBuilderServer(server, NewBuilder(svc))
 	})
 	client := services.NewBuilderAgentClient(connection)
 	for _, selection := range []string{"", "explicit", "cache-selected"} {
 		request.GetBuildContext().GetDockerBuildContext().BuildxBuilder = selection
 		if selection == "cache-selected" {
-			request.GetBuildContext().GetDockerBuildContext().Cache = &builderv0.BuildCacheOptions{Backend: "registry", Scope: "test/app", Exports: []string{"registry.example.com/cache"}}
+			request.GetBuildContext().GetDockerBuildContext().Cache = &builderv1.BuildCacheOptions{Backend: "registry", Scope: "test/app", Exports: []string{"registry.example.com/cache"}}
 		}
 		response, err := client.Build(ctx, request)
 		if err != nil {
 			t.Fatalf("build: %v", err)
 		}
-		if state := response.GetState().GetState(); state != builderv0.BuildStatus_SUCCESS {
+		if state := response.GetState().GetState(); state != builderv1.BuildStatus_SUCCESS {
 			t.Fatalf("build state = %v: %s", state, response.GetState().GetMessage())
 		}
 
@@ -138,7 +124,7 @@ func TestBuildEmitsRecipeWhenOutputDirectorySet(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if response.GetState().GetState() != builderv0.BuildStatus_ERROR || !strings.Contains(response.GetState().GetMessage(), "output_directory") {
+		if response.GetState().GetState() != builderv1.BuildStatus_ERROR || !strings.Contains(response.GetState().GetMessage(), "output_directory") {
 			t.Fatalf("expected destination rejection: %v", response)
 		}
 		unchanged, err := os.ReadFile(filepath.Join(outputDirectory, "Dockerfile"))

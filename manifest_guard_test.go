@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/codefly-dev/core/agents/services"
-	basev0 "github.com/codefly-dev/core/generated/go/codefly/base/v0"
-	builderv0 "github.com/codefly-dev/core/generated/go/codefly/services/builder/v0"
+	basev1 "github.com/codefly-dev/core/generated/go/codefly/base/v1"
+	builderv1 "github.com/codefly-dev/core/generated/go/codefly/services/builder/v1"
 	"github.com/codefly-dev/core/resources"
 )
 
@@ -31,16 +31,16 @@ func TestManifestGuardRender(t *testing.T) {
 
 	profileName := os.Getenv("CODEFLY_MANIFEST_PROFILE")
 	if profileName == "" {
-		profileName = builderv0.KubernetesOutputProfile_KUBERNETES_OUTPUT_PROFILE_RESTRICTED_PORTABLE_V1.String()
+		profileName = builderv1.KubernetesOutputProfile_KUBERNETES_OUTPUT_PROFILE_RESTRICTED_PORTABLE_V1.String()
 	}
-	profileValue, ok := builderv0.KubernetesOutputProfile_value[profileName]
+	profileValue, ok := builderv1.KubernetesOutputProfile_value[profileName]
 	if !ok {
 		t.Fatalf("unknown CODEFLY_MANIFEST_PROFILE %q", profileName)
 	}
 
 	ctx := context.Background()
 	svc := NewService()
-	identity := &basev0.ServiceIdentity{
+	identity := &basev1.ServiceIdentity{
 		Workspace: "manifest-guard",
 		Module:    "manifest-guard",
 		Name:      agent.Name,
@@ -57,13 +57,13 @@ func TestManifestGuardRender(t *testing.T) {
 	svc.EnvironmentVariables.SetIdentity(identity)
 	svc.SetDockerImage(&resources.DockerImage{Name: "codefly/" + agent.Name, Digest: guardImageDigest})
 
-	request := &builderv0.DeploymentRequest{
-		Environment: &basev0.Environment{Name: environment},
-		Deployment: &builderv0.Deployment{Kind: &builderv0.Deployment_Kubernetes{
-			Kubernetes: &builderv0.KubernetesDeployment{
+	request := &builderv1.DeploymentRequest{
+		Environment: &basev1.Environment{Name: environment},
+		Deployment: &builderv1.Deployment{Kind: &builderv1.Deployment_Kubernetes{
+			Kubernetes: &builderv1.KubernetesDeployment{
 				Namespace:   namespace,
 				Destination: destination,
-				Profile:     builderv0.KubernetesOutputProfile(profileValue),
+				Profile:     builderv1.KubernetesOutputProfile(profileValue),
 			},
 		}},
 	}
@@ -72,7 +72,7 @@ func TestManifestGuardRender(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy: %v", err)
 	}
-	if state := response.GetState().GetState(); state != builderv0.DeploymentStatus_SUCCESS {
+	if state := response.GetState().GetState(); state != builderv1.DeploymentStatus_SUCCESS {
 		t.Fatalf("deploy state = %v: %s", state, response.GetState().GetMessage())
 	}
 }

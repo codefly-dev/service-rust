@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	runtimev0 "github.com/codefly-dev/core/generated/go/codefly/services/runtime/v0"
+	runtimev1 "github.com/codefly-dev/core/generated/go/codefly/services/runtime/v1"
 )
 
 func TestCargoTestArgsHonorsTargetedSuiteFilterAndPackage(t *testing.T) {
-	request := &runtimev0.TestRequest{
+	request := &runtimev1.TestRequest{
 		Target:  "warden-plugins-evidence",
 		Suite:   "unit",
 		Filters: []string{"route_verifies_the_sdk_carrier_before_appending"},
@@ -34,7 +34,7 @@ func TestCargoTestArgsHonorsTargetedSuiteFilterAndPackage(t *testing.T) {
 }
 
 func TestCargoTestArgsMapsDirectoryTargetToManifestPath(t *testing.T) {
-	got, err := cargoTestArgs(&runtimev0.TestRequest{
+	got, err := cargoTestArgs(&runtimev1.TestRequest{
 		Target: "./crates/evidence",
 		Suite:  "integration",
 	})
@@ -53,7 +53,7 @@ func TestCargoTestArgsMapsDirectoryTargetToManifestPath(t *testing.T) {
 }
 
 func TestCargoTestArgsUsesWorkspaceOnlyWithoutTarget(t *testing.T) {
-	got, err := cargoTestArgs(&runtimev0.TestRequest{Suite: "unit"})
+	got, err := cargoTestArgs(&runtimev1.TestRequest{Suite: "unit"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestCargoTestArgsUsesWorkspaceOnlyWithoutTarget(t *testing.T) {
 }
 
 func TestCargoTestArgsFailsClosedOnUnsupportedSemantics(t *testing.T) {
-	cases := map[string]*runtimev0.TestRequest{
+	cases := map[string]*runtimev1.TestRequest{
 		"multiple filters": {
 			Filters: []string{"first", "second"},
 		},
@@ -82,9 +82,9 @@ func TestCargoTestArgsFailsClosedOnUnsupportedSemantics(t *testing.T) {
 		},
 		"typed selection": {
 			SelectionId: "selection-1",
-			Selection: &runtimev0.TestSelection{
-				Scope: &runtimev0.TestSelection_Package{
-					Package: &runtimev0.TestPackageSelection{Package: "crate-a"},
+			Selection: &runtimev1.TestSelection{
+				Scope: &runtimev1.TestSelection_Package{
+					Package: &runtimev1.TestPackageSelection{Package: "crate-a"},
 				},
 			},
 		},
@@ -100,7 +100,7 @@ func TestCargoTestArgsFailsClosedOnUnsupportedSemantics(t *testing.T) {
 }
 
 func TestCargoTestArgsNeverTreatsAFlagAsAFilter(t *testing.T) {
-	_, err := cargoTestArgs(&runtimev0.TestRequest{Filters: []string{"--ignored"}})
+	_, err := cargoTestArgs(&runtimev1.TestRequest{Filters: []string{"--ignored"}})
 	if err == nil || !strings.Contains(err.Error(), "native substring") {
 		t.Fatalf("error = %v, want native-substring rejection", err)
 	}
