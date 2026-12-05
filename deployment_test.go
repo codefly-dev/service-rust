@@ -1,11 +1,12 @@
 package main
 
 import (
+	"github.com/codefly-dev/core/standards"
 	"testing"
 
 	agenttesting "github.com/codefly-dev/core/agents/testing"
 )
 
 func TestDeploymentTemplates(t *testing.T) {
-	agenttesting.AssertKustomizeTemplates(t, deploymentFS, nil)
+	agenttesting.AssertKustomizeTemplates(t, deploymentFS, DockerTemplating{HTTPPort: standards.Port(standards.HTTP)})
 }

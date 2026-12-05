@@ -22,7 +22,7 @@ async fn main() {
     let addr = Codefly::from_env()
         .and_then(|codefly| codefly.query().api("rest").network_instance())
         .map(|network| network.host)
-        .unwrap_or_else(|| "0.0.0.0:8080".to_string());
+        .expect("Codefly must supply the rest endpoint");
 
     let app = Router::new().route("/health", get(health));
 

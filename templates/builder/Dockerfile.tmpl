@@ -45,6 +45,6 @@ COPY --chown=appuser --from=builder /app/codefly-service /app/app
 
 USER appuser
 
-EXPOSE 8080
+EXPOSE {{ .HTTPPort }}
 
 CMD ["./app"]

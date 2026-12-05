@@ -190,7 +190,8 @@ func (s *Builder) GenerateOpenAPI(ctx context.Context) error {
 
 // DockerTemplating holds data passed to Dockerfile.tmpl.
 type DockerTemplating struct {
-	Envs []resources.EnvironmentVariable
+	HTTPPort uint16
+	Envs     []resources.EnvironmentVariable
 }
 
 func (s *Builder) Build(ctx context.Context, req *builderv0.BuildRequest) (*builderv0.BuildResponse, error) {
@@ -213,7 +214,7 @@ func (s *Builder) Build(ctx context.Context, req *builderv0.BuildRequest) (*buil
 		return s.Builder.BuildError(fmt.Errorf("invalid docker image name: %s", image.Name))
 	}
 
-	docker := DockerTemplating{}
+	docker := DockerTemplating{HTTPPort: standards.Port(standards.HTTP)}
 
 	emitted, err := services.PrepareRecipeDestination(builderFS, req.GetOutputDirectory())
 	if err != nil {
@@ -239,6 +240,7 @@ func (s *Builder) Deploy(ctx context.Context, req *builderv0.DeploymentRequest) 
 	return s.Builder.DeployKustomize(ctx, req, services.KustomizeDeployment{
 		EnvironmentVariables: s.EnvironmentVariables,
 		Templates:            deploymentFS,
+		Parameters:           DockerTemplating{HTTPPort: standards.Port(standards.HTTP)},
 		Inputs:               services.ApplicationDeploymentInputs(),
 	})
 }
