@@ -10,8 +10,8 @@ import (
 
 	corecode "github.com/codefly-dev/core/code"
 	"github.com/codefly-dev/core/code/semantic"
-	basev0 "github.com/codefly-dev/core/generated/go/codefly/base/v0"
-	codev0 "github.com/codefly-dev/core/generated/go/codefly/services/code/v0"
+	basev1 "github.com/codefly-dev/core/generated/go/codefly/base/v1"
+	codev1 "github.com/codefly-dev/core/generated/go/codefly/services/code/v1"
 	runners "github.com/codefly-dev/core/runners/base"
 )
 
@@ -29,7 +29,7 @@ func NewCode(service *Service) *Code {
 	return &Code{service: service, RustCodeServer: corecode.NewRustCodeServer(".", corecode.WithSemanticAnalyzer(semantic.New()))}
 }
 
-func (c *Code) Execute(ctx context.Context, request *codev0.CodeRequest) (*codev0.CodeResponse, error) {
+func (c *Code) Execute(ctx context.Context, request *codev1.CodeRequest) (*codev1.CodeResponse, error) {
 	c.ensureInit()
 	return c.RustCodeServer.Execute(ctx, request)
 }
@@ -66,7 +66,7 @@ func (c *Code) runnerEnvironment(ctx context.Context) runners.RunnerEnvironment 
 	if c.service.activeEnv != nil {
 		return c.service.activeEnv
 	}
-	var runtimeContext *basev0.RuntimeContext
+	var runtimeContext *basev1.RuntimeContext
 	if c.service.Base != nil && c.service.Base.Runtime != nil {
 		runtimeContext = c.service.Base.Runtime.RuntimeContext
 	}

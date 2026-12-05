@@ -13,8 +13,8 @@ import (
 
 	"github.com/codefly-dev/core/agents"
 	"github.com/codefly-dev/core/agents/services"
-	basev0 "github.com/codefly-dev/core/generated/go/codefly/base/v0"
-	agentv0 "github.com/codefly-dev/core/generated/go/codefly/services/agent/v0"
+	basev1 "github.com/codefly-dev/core/generated/go/codefly/base/v1"
+	agentv1 "github.com/codefly-dev/core/generated/go/codefly/services/agent/v1"
 	"github.com/codefly-dev/core/languages"
 	configurations "github.com/codefly-dev/core/resources"
 	runnersbase "github.com/codefly-dev/core/runners/base"
@@ -74,7 +74,7 @@ type Service struct {
 	*services.Base
 
 	// Endpoints
-	RestEndpoint *basev0.Endpoint
+	RestEndpoint *basev1.Endpoint
 
 	// Settings
 	*Settings
@@ -83,7 +83,7 @@ type Service struct {
 	activeEnv      runnersbase.RunnerEnvironment
 }
 
-func (s *Service) GetAgentInformation(ctx context.Context, _ *agentv0.AgentInformationRequest) (*agentv0.AgentInformation, error) {
+func (s *Service) GetAgentInformation(ctx context.Context, _ *agentv1.AgentInformationRequest) (*agentv1.AgentInformation, error) {
 	defer s.Wool.Catch()
 
 	info := s.Information
@@ -101,9 +101,9 @@ func (s *Service) GetAgentInformation(ctx context.Context, _ *agentv0.AgentInfor
 			Nix:    true,
 			Docker: true,
 		},
-		Toolchains: []agentv0.Toolchain_Type{agentv0.Toolchain_RUST, agentv0.Toolchain_CARGO},
-		Languages:  []agentv0.Language_Type{agentv0.Language_RUST},
-		Protocols:  []agentv0.Protocol_Type{agentv0.Protocol_HTTP},
+		Toolchains: []agentv1.Toolchain_Type{agentv1.Toolchain_RUST, agentv1.Toolchain_CARGO},
+		Languages:  []agentv1.Language_Type{agentv1.Language_RUST},
+		Protocols:  []agentv1.Protocol_Type{agentv1.Protocol_HTTP},
 		ReadMe:     readme,
 	}.Build(), nil
 }
